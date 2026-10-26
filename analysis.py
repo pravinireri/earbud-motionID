@@ -10,7 +10,7 @@ labels = {
     "T01": "left earbud",
     "T02": "right earbud",
     "T03": "both earbuds",
-    "T04": "left the right",
+    "T04": "left then right",
     "T05": "right then left",
 }
 
@@ -34,7 +34,7 @@ for trial in ["T01", "T02", "T03", "T04", "T05"]:
     ax = axes[int(trial[-1]) - 1]
     ax.plot(elapsedTime, df["magnitude"])
     ax.set_title(labels[trial])
-    ax.set_xlabel("elpased time (seconds)")
+    ax.set_xlabel("elapsed time (seconds)")
     ax.set_ylabel("angular speed")
 
 # save figure
