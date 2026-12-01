@@ -10,7 +10,9 @@ let package = Package(
     ],
     targets: [
         .target(name: "MotionIDCore"),
-        .executableTarget(name: "MotionIDEvaluate", dependencies: ["MotionIDCore"]),
-        .testTarget(name: "MotionIDCoreTests", dependencies: ["MotionIDCore"])
+        .target(name: "MotionIDEvaluation", dependencies: ["MotionIDCore"]),
+        .executableTarget(name: "MotionIDEvaluate", dependencies: ["MotionIDEvaluation"]),
+        .testTarget(name: "MotionIDCoreTests", dependencies: ["MotionIDCore"]),
+        .testTarget(name: "MotionIDEvaluationTests", dependencies: ["MotionIDEvaluation", "MotionIDCore"])
     ]
 )

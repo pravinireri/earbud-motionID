@@ -12,3 +12,5 @@ output/
 reports/
 *.motionid.json
 motionid-study*.json
+recordings/
+pilot*.json

@@ -31,18 +31,32 @@ The evaluator writes `report.json` and `scores.csv`. It uses the same Swift matc
 
 One recording scored against several claims produces correlated comparisons. Those rows are not extra participants. Match computation time is not the time to complete enrollment or authentication.
 
+## Pilot with Sensor Logger recordings (no Mac needed)
+
+Record one Sensor Logger headphone recording per trial: start recording, hold still for about 1.5 seconds, nod twice, hold still until about 5.5 seconds, stop. List the files in a manifest (see the header of `tools/sensorlogger_to_archive.py`), then:
+
+```sh
+python3 tools/sensorlogger_to_archive.py --standardise off recordings/manifest.csv pilot.json
+swift run -c release motionid-evaluate --pilot pilot.json reports/engineering
+```
+
+Set `--standardise` to Sensor Logger's "Standardise Units & Frames" setting; it changes the acceleration unit, which the converter converts to g. A blank or non-numeric reading, a missing column or a missing capture time fails that recording's import instead of being filled in. Failed imports are kept and count as attempts in the pilot report. Capture time comes from the exported `time` column, or from `captured_at` in the manifest when that column is absent; file modification times are never used.
+
+Pilot mode needs no calibration and works with one person. It writes `pilot.json` (which recordings pass the acquisition checks and why others fail, sample intervals, and distances to the wearer's own enrollment grouped by condition) and `pilot_scores.csv`. It fits no threshold and makes no accept/reject decision. These recordings test the matcher and protocol with real AirPods motion; they do not test MotionID's own acquisition code. Keep them out of the study data.
+
 ## Code
 
 - `Sources/MotionIDCore`: trial models, quality checks, preprocessing, matching and calibration.
 - `ios`: sensor reader, local persistence and SwiftUI flow.
-- `Sources/MotionIDEvaluate`: reproducible offline scoring.
-- `Tests`: synthetic correctness tests. Their outcomes are not research results.
+- `Sources/MotionIDEvaluation`: reproducible offline scoring and the engineering pilot report; `Sources/MotionIDEvaluate` is its command-line wrapper.
+- `tools/sensorlogger_to_archive.py`: converts Sensor Logger recordings for the pilot report.
+- `Tests`: synthetic correctness tests, including evaluator runs on app-format exports. Their outcomes are not research results.
 - `docs/research.md`: implementation decisions, study procedure and inspected references.
 
 The existing Python scripts remain acquisition-analysis tools. The new app does not depend on them or on the separate UDP/spatial-audio prototype.
 
 ## What remains
 
-Seven synthetic core tests and executable evaluator checks passed on Linux with Swift 6.2. The iPhone source parses and the project references resolve; the iPhone target must also build with the Apple SDK, then pass an actual AirPods enrollment/export/restart/authentication run. No physical-device run or participant accuracy is claimed by this repository.
+Thirteen synthetic tests (9 core, 4 evaluator integration) pass on Linux with Swift 5.10; CI runs them with Swift 6.2. The iPhone source parses and the project references resolve; the iPhone target must also build with the Apple SDK, then pass an actual AirPods enrollment/export/restart/authentication run. No physical-device run or participant accuracy is claimed by this repository.
 
 After that, the remaining research work is data collection under the lab's applicable approval, analysis of fresh sessions, and a result-supported manuscript. Do not use a two-person engineering demonstration as evidence of general authentication reliability.

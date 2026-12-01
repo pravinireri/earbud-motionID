@@ -18,11 +18,25 @@ struct ContentView: View {
     private var participantID: String { participant.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var sessionID: String { session.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var captureTitle: String {
+        let wearer = participantID.isEmpty ? "?" : participantID
+        let claim = claimedID.isEmpty ? "?" : claimedID
         switch phase {
-        case .enrollment: return "Record enrollment"
-        case .calibration: return "Record calibration"
-        case .evaluation: return frozen ? "Authenticate" : "Record held-out trial"
+        case .enrollment: return "Record enrollment for \(wearer)"
+        case .calibration: return "Record calibration for \(wearer)"
+        case .evaluation: return frozen ? "Authenticate \(wearer) as \(claim)" : "Record held-out: \(wearer) as \(claim)"
         }
+    }
+
+    /// States who is wearing the earbud and whose profile is tested, so a stale field is visible.
+    private var claimSummary: (text: String, warning: Bool)? {
+        guard phase == .evaluation, !participantID.isEmpty, !claimedID.isEmpty else { return nil }
+        if !store.identities.contains(participantID) {
+            return ("\(participantID) is not enrolled and will claim to be \(claimedID).", true)
+        }
+        if participantID != claimedID {
+            return ("Other-person claim: \(participantID) is wearing the earbud and claims to be \(claimedID).", true)
+        }
+        return ("Genuine claim: \(participantID) is wearing the earbud and claims to be themselves.", false)
     }
 
     var body: some View {
@@ -36,7 +50,7 @@ struct ContentView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Recording") {
-                    TextField("Participant ID", text: $participant)
+                    TextField("Wearer (actual participant ID)", text: $participant)
                         .textInputAutocapitalization(.characters).autocorrectionDisabled().disabled(recorder.busy)
                     TextField("Session ID", text: $session)
                         .textInputAutocapitalization(.characters).autocorrectionDisabled().disabled(recorder.busy)
@@ -55,6 +69,15 @@ struct ContentView: View {
                             Text("Reinserted").tag(TrialCondition.reinserted)
                             Text("Later session").tag(TrialCondition.laterSession)
                         }.disabled(recorder.busy)
+                        if condition == .laterSession {
+                            Text("Later session: new session ID, at least \(Int(MotionIDEngine.laterSessionMinimumGap / 3600)) hours after this person's first session.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        if let summary = claimSummary {
+                            Text(summary.text)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(summary.warning ? Color.orange : Color.primary)
+                        }
                         if !frozen {
                             Text("Held-out recordings are saved without scores until calibration is frozen.")
                                 .font(.footnote).foregroundStyle(.secondary)
@@ -170,7 +193,7 @@ struct ContentView: View {
                 let decision = try store.add(trial, metadata: capturedMetadata,
                     timing: TrialTiming(startedAt: startedAt, completedAt: completedAt, elapsedSeconds: elapsed))
                 if let decision {
-                    result = "\(decision.accepted ? "Accepted" : "Rejected") · score \(decision.score.formatted(.number.precision(.fractionLength(4))))"
+                    result = "\(capturedParticipant) as \(decision.claimedID): \(decision.accepted ? "Accepted" : "Rejected") · score \(decision.score.formatted(.number.precision(.fractionLength(4))))"
                 } else {
                     result = capturedPhase == .evaluation ? "Held-out recording saved. No decision computed." : "Recording saved."
                 }

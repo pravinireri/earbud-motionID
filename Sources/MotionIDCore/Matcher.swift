@@ -2,9 +2,12 @@ import Foundation
 
 /// A fixed, small-sample baseline. Lower scores indicate more similar motion.
 public enum MotionIDEngine {
-    public static let algorithmVersion = "gyro-template-v1"
+    public static let algorithmVersion = "gyro-template-v2"
     public static let enrollmentCount = 5
     public static let calibrationCount = 5
+    /// Protocol rule, not a matcher setting: a later-session trial starts at least this long
+    /// after the participant's last first-session recording.
+    public static let laterSessionMinimumGap: TimeInterval = 24 * 60 * 60
     private static let points = 64
     private static let band = 7
 
@@ -14,6 +17,24 @@ public enum MotionIDEngine {
     }
 
     public static func validate(_ trial: Trial) throws { _ = try prepare(trial) }
+
+    /// A later-session trial needs a new session ID and a start time at least
+    /// `laterSessionMinimumGap` after the same person's other recordings. Unenrolled
+    /// wearers have no first session to compare against.
+    public static func checkLaterSession(_ trial: Trial, against trials: [Trial]) throws {
+        guard trial.condition == .laterSession else { return }
+        let firstSession = trials.filter {
+            $0.participantID == trial.participantID && $0.condition != .laterSession && $0.id != trial.id
+        }
+        guard let last = firstSession.map(\.startedAt).max() else { return }
+        guard !firstSession.contains(where: { $0.sessionID == trial.sessionID }) else {
+            throw MotionIDError("Use a new session ID for a later-session recording.")
+        }
+        let hours = Int(laterSessionMinimumGap / 3600)
+        guard trial.startedAt.timeIntervalSince(last) >= laterSessionMinimumGap else {
+            throw MotionIDError("A later session must start at least \(hours) hours after this participant's first session.")
+        }
+    }
 
     public static func score(_ trial: Trial, claimedID: String, enrollment: [Trial],
                              method: DistanceMethod = .dtw) throws -> Double {
@@ -161,10 +182,13 @@ public enum MotionIDEngine {
         }
         let bias = quiet.reduce(Vector3.zero, +) * (1 / Double(quiet.count))
         let rotation = samples.map { $0.rotationRate - bias }
-        let active = rotation.indices.filter { times[$0] >= 0.4 && rotation[$0].length > 0.15 }
+        let afterBaseline = rotation.indices.filter { times[$0] >= 0.4 }
+        let active = afterBaseline.filter { rotation[$0].length > 0.15 }
+        // The peak must come from the gesture, not from a brief twitch inside the baseline.
+        let peak = afterBaseline.map { rotation[$0].length }.max() ?? 0
         guard let first = active.first, let last = active.last,
               times[last] - times[first] >= 0.35,
-              rotation.map(\.length).max()! >= 0.3 else {
+              peak >= 0.3 else {
             throw MotionIDError("Not enough motion. Keep still briefly, then make two natural nods.")
         }
         let lower = max(0.4, times[first] - 0.1)

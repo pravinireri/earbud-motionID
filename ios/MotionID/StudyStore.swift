@@ -100,12 +100,7 @@ final class StudyStore: ObservableObject {
            trial.samples.first?.source != expected {
             throw StoreError.message("Use the same reported earbud side as the earlier study recordings.")
         }
-        if trial.condition == .laterSession,
-           document.archive.trials.contains(where: {
-               $0.phase == .enrollment && $0.participantID == trial.participantID && $0.sessionID == trial.sessionID
-           }) {
-            throw StoreError.message("Use a new session ID for a later-session recording.")
-        }
+        try MotionIDEngine.checkLaterSession(trial, against: document.archive.trials)
         if trial.phase == .evaluation {
             if document.archive.calibration != nil {
                 trial.decision = try MotionIDEngine.authenticate(trial, in: document.archive)

@@ -20,7 +20,7 @@ The contribution must come from the measured result. Head-gesture authentication
 
 Quality gates and signal constants are engineering defaults, not validated biological thresholds. Inspect them with engineering recordings before the study. Once held-out collection begins, keep the algorithm fixed. If it changes, use a new study rather than quietly replacing the reported method.
 
-The fixed preprocessing checks at least 80 samples spanning 3.5–4.5 seconds, strictly increasing timestamps and no interval above 120 ms. The first 0.4 seconds must have angular-speed RMS at most 0.2 rad/s; its three-axis mean is subtracted. Activity is angular speed above 0.15 rad/s, with at least 0.35 seconds between the first and last active samples and a peak of at least 0.3 rad/s. The active span receives 0.1 seconds of padding on either side and is linearly resampled. DTW uses a seven-index band, Euclidean local vector cost and accumulated cost divided by 128. A claim's score is the average of its three nearest enrollment distances. These checks validate usable motion; they do not verify that exactly two nods occurred or establish liveness.
+The fixed preprocessing checks at least 80 samples spanning 3.5–4.5 seconds, strictly increasing timestamps and no interval above 120 ms. The first 0.4 seconds must have angular-speed RMS at most 0.2 rad/s; its three-axis mean is subtracted. Activity is angular speed above 0.15 rad/s, with at least 0.35 seconds between the first and last active samples and a peak of at least 0.3 rad/s after the baseline window. These rules are versioned as `gyro-template-v2`. The active span receives 0.1 seconds of padding on either side and is linearly resampled. DTW uses a seven-index band, Euclidean local vector cost and accumulated cost divided by 128. A claim's score is the average of its three nearest enrollment distances. These checks validate usable motion; they do not verify that exactly two nods occurred or establish liveness.
 
 No ultrasound, robot control, pedestrian tracking, ear-canal audio capture or heartbeat model is needed for this milestone. Prithiv's acoustic references provide useful context; they are not implementations of this public-API motion pipeline. AccLock does demonstrate a separate heartbeat-based AirPods adaptation, so heartbeat should not be described as categorically impossible.
 
@@ -36,7 +36,7 @@ For an exploratory poster study, propose **12 participants across two sessions**
 | Same fit | 10 held-out recordings, without removing the earbud | Within-fit reference. Save blinded if cohort calibration is incomplete. |
 | Reinsertion | Remove and reinsert the same side; 10 held-out recordings | Immediate fit transfer. Keep session ID; change condition. |
 | Cohort calibration | Freeze after all enrollment/calibration records exist | Exclude every held-out record from selection. Release scores only afterward. |
-| Later session | 10 held-out recordings after at least one day | Session transfer. Use a new session ID and the later-session condition. |
+| Later session | 10 held-out recordings at least 24 hours after the person's last first-session recording | Session transfer. Use a new session ID and the later-session condition; the app and evaluator enforce both. |
 
 Each person performs the same two comfortable nods at a natural pace. No person-specific secret gesture, pace coaching or practice until a rejection becomes an acceptance. Record failed acquisitions and retries. A fresh recording is a trial; samples within it are not repetitions.
 

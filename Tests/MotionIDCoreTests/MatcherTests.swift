@@ -143,6 +143,46 @@ final class MatcherTests: XCTestCase {
         XCTAssertEqual(decoded.trials.last?.samples, probe.samples)
     }
 
+    func testPeakMustComeAfterBaseline() throws {
+        // A twitch inside the still baseline plus slow drift afterwards is not a gesture.
+        var trial = waveform(person: "A", phase: .enrollment)
+        for i in trial.samples.indices {
+            let t = trial.samples[i].timestamp - trial.samples[0].timestamp
+            let drift = (0.6...1.6).contains(t) ? 0.2 : 0
+            trial.samples[i].rotationRate = Vector3(x: drift, y: 0, z: 0)
+        }
+        trial.samples[5].rotationRate.x = 0.5
+        XCTAssertThrowsError(try MotionIDEngine.validate(trial)) {
+            XCTAssertTrue($0.localizedDescription.hasPrefix("Not enough motion"), $0.localizedDescription)
+        }
+        trial.samples[40].rotationRate.x = 0.5
+        XCTAssertNoThrow(try MotionIDEngine.validate(trial))
+    }
+
+    func testLaterSessionNeedsNewSessionAndOneDayGap() throws {
+        let enrolled = study().trials
+        let firstSession = enrolled.map(\.startedAt).max()!
+        var later = waveform(person: "A", phase: .evaluation, seed: 50, claimedID: "A")
+        later.condition = .laterSession
+        later.sessionID = "S1"
+        later.startedAt = firstSession.addingTimeInterval(2 * 86_400)
+        XCTAssertThrowsError(try MotionIDEngine.checkLaterSession(later, against: enrolled))
+        later.sessionID = "S2"
+        later.startedAt = firstSession.addingTimeInterval(3_600)
+        XCTAssertThrowsError(try MotionIDEngine.checkLaterSession(later, against: enrolled))
+        later.startedAt = firstSession.addingTimeInterval(MotionIDEngine.laterSessionMinimumGap)
+        XCTAssertNoThrow(try MotionIDEngine.checkLaterSession(later, against: enrolled))
+        // A same-fit trial is not subject to the rule; an unenrolled wearer has nothing to compare.
+        var sameFit = later
+        sameFit.condition = .sameFit
+        sameFit.startedAt = firstSession
+        XCTAssertNoThrow(try MotionIDEngine.checkLaterSession(sameFit, against: enrolled))
+        var outsider = later
+        outsider.participantID = "C"
+        outsider.startedAt = firstSession
+        XCTAssertNoThrow(try MotionIDEngine.checkLaterSession(outsider, against: enrolled))
+    }
+
     func testIndistinguishableScoresChooseStrictAllRejectBoundary() throws {
         var trials: [Trial] = []
         for person in ["A", "B"] {
