@@ -1,0 +1,24 @@
+name: Check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    container: swift:6.2-bookworm
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+  iphone-build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: >-
+          xcodebuild -project ios/MotionID.xcodeproj -scheme MotionID
+          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO build

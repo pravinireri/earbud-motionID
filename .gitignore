@@ -1,5 +1,14 @@
+.build/
+.swiftpm/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.DS_Store
 .venv/
 __pycache__/
+*.pyc
 data/
 output/
-*.pyc
+reports/
+*.motionid.json
+motionid-study*.json
